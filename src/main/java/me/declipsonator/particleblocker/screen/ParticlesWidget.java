@@ -30,10 +30,20 @@ import org.apache.commons.lang3.StringUtils;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.stream.Collectors;
 
 @Environment(EnvType.CLIENT)
 public class ParticlesWidget extends ElementListWidget<ParticlesWidget.ParticleEntry> {
+    private static final List<String> WIND_BURST_GUST_PARTICLE_IDS = List.of(
+            "minecraft:gust",
+            "minecraft:small_gust",
+            "minecraft:gust_emitter_large",
+            "minecraft:gust_emitter_small"
+    );
+    private static final Text WIND_BURST_ALIAS_NAME = Text.of("Wind Burst (All Gusts)");
+    private static final String WIND_BURST_ALIAS_KEYWORDS = "wind burst gust gusts breeze";
+
     private static final int ROW_HEIGHT = 24;
     private static final int NAME_LEFT_PADDING = 6;
     private static final int TOGGLE_BOX_WIDTH = 76;
@@ -60,15 +70,31 @@ public class ParticlesWidget extends ElementListWidget<ParticlesWidget.ParticleE
         particles.sort(new idComparator());
         ParticleBlocker.debug("Total particle ids discovered: {}", particles.size());
 
+        List<String> presentGustParticleIds = particles.stream()
+                .map(Identifier::toString)
+                .filter(WIND_BURST_GUST_PARTICLE_IDS::contains)
+                .toList();
+        if (!presentGustParticleIds.isEmpty()) {
+            updateMaxWidth(client, WIND_BURST_ALIAS_NAME);
+            this.allEntries.add(new ParticleEntry(
+                    presentGustParticleIds,
+                    WIND_BURST_ALIAS_NAME,
+                    "wind_burst_alias",
+                    WIND_BURST_ALIAS_KEYWORDS
+            ));
+        }
+
         for (Identifier idParticle : particles) {
-            Text text = Text.of(Arrays.stream(idParticle.getPath().split("_")).map(StringUtils::capitalize).collect(Collectors.joining(" ")));
-            int width = client.textRenderer.getWidth(text);
-            if (width > this.maxWidth) {
-                this.maxWidth = width;
+            if (WIND_BURST_GUST_PARTICLE_IDS.contains(idParticle.toString())) {
+                continue;
             }
 
+            Text text = Text.of(Arrays.stream(idParticle.getPath().split("_")).map(StringUtils::capitalize).collect(Collectors.joining(" ")));
+            updateMaxWidth(client, text);
             this.allEntries.add(new ParticleEntry(idParticle, text));
         }
+
+        this.allEntries.sort((a, b) -> String.CASE_INSENSITIVE_ORDER.compare(a.getSortKey(), b.getSortKey()));
         applyFilterInternal();
         ParticleBlocker.debug("ParticlesWidget initialized: entries={}, rowWidth={}", this.getEntryCount(), this.getRowWidth());
         if (getHeight() <= ROW_HEIGHT) {
@@ -90,8 +116,18 @@ public class ParticlesWidget extends ElementListWidget<ParticlesWidget.ParticleE
         return this.getEntryCount();
     }
 
+    private void updateMaxWidth(MinecraftClient client, Text text) {
+        if (client.textRenderer == null) {
+            return;
+        }
+        int width = client.textRenderer.getWidth(text);
+        if (width > this.maxWidth) {
+            this.maxWidth = width;
+        }
+    }
+
     public void setFilter(String query) {
-        String normalized = query == null ? "" : query.trim().toLowerCase(java.util.Locale.ROOT);
+        String normalized = query == null ? "" : query.trim().toLowerCase(Locale.ROOT);
         if (this.activeFilter.equals(normalized)) {
             return;
         }
@@ -114,22 +150,50 @@ public class ParticlesWidget extends ElementListWidget<ParticlesWidget.ParticleE
 
     @Environment(EnvType.CLIENT)
     public class ParticleEntry extends ElementListWidget.Entry<ParticleEntry> {
-        private final Identifier particle;
         private final Text particleName;
+        private final List<String> particleIds;
+        private final String debugLabel;
         private final String searchableName;
-        private final String searchableId;
+        private final String searchableIds;
+        private final String searchableKeywords;
 
         ParticleEntry(Identifier particle, Text particleName) {
-            this.particle = particle;
+            this(List.of(particle.toString()), particleName, particle.toString(), "");
+        }
+
+        ParticleEntry(List<String> particleIds, Text particleName, String debugLabel, String extraKeywords) {
             this.particleName = particleName;
-            this.searchableName = particleName.getString().toLowerCase(java.util.Locale.ROOT);
-            this.searchableId = particle.toString().toLowerCase(java.util.Locale.ROOT);
+            this.particleIds = List.copyOf(particleIds);
+            this.debugLabel = debugLabel;
+            this.searchableName = particleName.getString().toLowerCase(Locale.ROOT);
+            this.searchableIds = String.join(" ", this.particleIds).toLowerCase(Locale.ROOT);
+            this.searchableKeywords = extraKeywords.toLowerCase(Locale.ROOT);
+        }
+
+        String getSortKey() {
+            return particleName.getString();
         }
 
         boolean matchesFilter(String normalizedFilter) {
             return normalizedFilter.isEmpty()
                     || searchableName.contains(normalizedFilter)
-                    || searchableId.contains(normalizedFilter);
+                    || searchableIds.contains(normalizedFilter)
+                    || searchableKeywords.contains(normalizedFilter);
+        }
+
+        boolean areAllEnabled() {
+            for (String particleId : this.particleIds) {
+                if (!Config.getValue(particleId)) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        void setAllEnabled(boolean enabled) {
+            for (String particleId : this.particleIds) {
+                Config.setValue(particleId, enabled);
+            }
         }
 
         @Override
@@ -161,7 +225,7 @@ public class ParticlesWidget extends ElementListWidget<ParticlesWidget.ParticleE
             int labelY = rowY + (rowHeight - textRenderer.fontHeight) / 2;
             context.drawTextWithShadow(textRenderer, this.particleName, x + NAME_LEFT_PADDING, labelY, COLOR_NAME_TEXT);
 
-            boolean value = Config.getValue(particle.toString());
+            boolean value = this.areAllEnabled();
             int toggleRight = rowRight - TOGGLE_RIGHT_PADDING;
             int toggleLeft = toggleRight - TOGGLE_BOX_WIDTH;
             int toggleTop = rowY + (rowHeight - TOGGLE_BOX_HEIGHT) / 2;
@@ -205,8 +269,9 @@ public class ParticlesWidget extends ElementListWidget<ParticlesWidget.ParticleE
 
             if (mouseX >= toggleLeft && mouseX <= toggleRight &&
                 mouseY >= toggleTop && mouseY <= toggleBottom) {
-                Config.changeValue(particle.toString());
-                ParticleBlocker.debug("Toggled particle '{}' -> {}", particle, Config.getValue(particle.toString()));
+                boolean newValue = !this.areAllEnabled();
+                this.setAllEnabled(newValue);
+                ParticleBlocker.debug("Toggled particle '{}' -> {} (group size={})", debugLabel, newValue, this.particleIds.size());
                 return true;
             }
             return false;

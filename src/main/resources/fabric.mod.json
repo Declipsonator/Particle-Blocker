@@ -26,6 +26,9 @@
     ],
     "modmenu": [
       "me.declipsonator.particleblocker.modmenu.ModMenuConfig"
+    ],
+    "sodium:config_api_user": [
+      "me.declipsonator.particleblocker.sodium.ParticleBlockerSodiumConfig"
     ]
   },
   "mixins": [
