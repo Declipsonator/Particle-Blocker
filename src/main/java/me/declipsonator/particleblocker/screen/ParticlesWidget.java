@@ -41,6 +41,7 @@ public class ParticlesWidget extends ElementListWidget<ParticlesWidget.ParticleE
             "minecraft:gust_emitter_large",
             "minecraft:gust_emitter_small"
     );
+    private static final String WIND_BURST_OVERRIDE_KEY = "particleblocker:wind_burst_override";
     private static final Text WIND_BURST_ALIAS_NAME = Text.of("Wind Burst (All Gusts)");
     private static final String WIND_BURST_ALIAS_KEYWORDS = "wind burst gust gusts breeze";
 
@@ -80,15 +81,13 @@ public class ParticlesWidget extends ElementListWidget<ParticlesWidget.ParticleE
                     presentGustParticleIds,
                     WIND_BURST_ALIAS_NAME,
                     "wind_burst_alias",
-                    WIND_BURST_ALIAS_KEYWORDS
+                    WIND_BURST_ALIAS_KEYWORDS,
+                    true,
+                    false
             ));
         }
 
         for (Identifier idParticle : particles) {
-            if (WIND_BURST_GUST_PARTICLE_IDS.contains(idParticle.toString())) {
-                continue;
-            }
-
             Text text = Text.of(Arrays.stream(idParticle.getPath().split("_")).map(StringUtils::capitalize).collect(Collectors.joining(" ")));
             updateMaxWidth(client, text);
             this.allEntries.add(new ParticleEntry(idParticle, text));
@@ -114,6 +113,14 @@ public class ParticlesWidget extends ElementListWidget<ParticlesWidget.ParticleE
 
     public int getParticleEntryCount() {
         return this.getEntryCount();
+    }
+
+    private boolean isWindBurstOverrideEnabled() {
+        return Config.getValue(WIND_BURST_OVERRIDE_KEY);
+    }
+
+    private void setWindBurstOverrideEnabled(boolean enabled) {
+        Config.setValue(WIND_BURST_OVERRIDE_KEY, enabled);
     }
 
     private void updateMaxWidth(MinecraftClient client, Text text) {
@@ -153,18 +160,29 @@ public class ParticlesWidget extends ElementListWidget<ParticlesWidget.ParticleE
         private final Text particleName;
         private final List<String> particleIds;
         private final String debugLabel;
+        private final boolean windBurstAlias;
+        private final boolean gustParticle;
         private final String searchableName;
         private final String searchableIds;
         private final String searchableKeywords;
 
         ParticleEntry(Identifier particle, Text particleName) {
-            this(List.of(particle.toString()), particleName, particle.toString(), "");
+            this(
+                    List.of(particle.toString()),
+                    particleName,
+                    particle.toString(),
+                    "",
+                    false,
+                    WIND_BURST_GUST_PARTICLE_IDS.contains(particle.toString())
+            );
         }
 
-        ParticleEntry(List<String> particleIds, Text particleName, String debugLabel, String extraKeywords) {
+        ParticleEntry(List<String> particleIds, Text particleName, String debugLabel, String extraKeywords, boolean windBurstAlias, boolean gustParticle) {
             this.particleName = particleName;
             this.particleIds = List.copyOf(particleIds);
             this.debugLabel = debugLabel;
+            this.windBurstAlias = windBurstAlias;
+            this.gustParticle = gustParticle;
             this.searchableName = particleName.getString().toLowerCase(Locale.ROOT);
             this.searchableIds = String.join(" ", this.particleIds).toLowerCase(Locale.ROOT);
             this.searchableKeywords = extraKeywords.toLowerCase(Locale.ROOT);
@@ -179,6 +197,16 @@ public class ParticlesWidget extends ElementListWidget<ParticlesWidget.ParticleE
                     || searchableName.contains(normalizedFilter)
                     || searchableIds.contains(normalizedFilter)
                     || searchableKeywords.contains(normalizedFilter);
+        }
+
+        boolean getDisplayValue() {
+            if (this.windBurstAlias) {
+                return isWindBurstOverrideEnabled();
+            }
+            if (this.gustParticle && isWindBurstOverrideEnabled()) {
+                return true;
+            }
+            return this.areAllEnabled();
         }
 
         boolean areAllEnabled() {
@@ -225,7 +253,7 @@ public class ParticlesWidget extends ElementListWidget<ParticlesWidget.ParticleE
             int labelY = rowY + (rowHeight - textRenderer.fontHeight) / 2;
             context.drawTextWithShadow(textRenderer, this.particleName, x + NAME_LEFT_PADDING, labelY, COLOR_NAME_TEXT);
 
-            boolean value = this.areAllEnabled();
+            boolean value = this.getDisplayValue();
             int toggleRight = rowRight - TOGGLE_RIGHT_PADDING;
             int toggleLeft = toggleRight - TOGGLE_BOX_WIDTH;
             int toggleTop = rowY + (rowHeight - TOGGLE_BOX_HEIGHT) / 2;
@@ -269,6 +297,19 @@ public class ParticlesWidget extends ElementListWidget<ParticlesWidget.ParticleE
 
             if (mouseX >= toggleLeft && mouseX <= toggleRight &&
                 mouseY >= toggleTop && mouseY <= toggleBottom) {
+                if (this.windBurstAlias) {
+                    boolean newOverrideValue = !isWindBurstOverrideEnabled();
+                    setWindBurstOverrideEnabled(newOverrideValue);
+                    this.setAllEnabled(newOverrideValue);
+                    ParticleBlocker.debug("Toggled wind burst override -> {} (synced {} gust particles)", newOverrideValue, this.particleIds.size());
+                    return true;
+                }
+
+                if (this.gustParticle && isWindBurstOverrideEnabled()) {
+                    ParticleBlocker.debug("Ignored toggle for '{}' because wind burst override is active", debugLabel);
+                    return true;
+                }
+
                 boolean newValue = !this.areAllEnabled();
                 this.setAllEnabled(newValue);
                 ParticleBlocker.debug("Toggled particle '{}' -> {} (group size={})", debugLabel, newValue, this.particleIds.size());

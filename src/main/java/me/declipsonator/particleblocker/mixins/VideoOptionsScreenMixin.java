@@ -9,7 +9,6 @@
 package me.declipsonator.particleblocker.mixins;
 
 import me.declipsonator.particleblocker.ParticleBlocker;
-import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.screen.option.GameOptionsScreen;
 import net.minecraft.client.gui.screen.option.VideoOptionsScreen;
@@ -32,10 +31,9 @@ public class VideoOptionsScreenMixin extends GameOptionsScreen {
     @Override
     protected void addOptions() {}
 
-    @Inject(method = "addOptions", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/widget/OptionListWidget;addAll([Lnet/minecraft/client/option/SimpleOption;)V"))
+    @Inject(method = "addOptions", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/widget/OptionListWidget;addAll([Lnet/minecraft/client/option/SimpleOption;)V", ordinal = 1))
     private void addButton(CallbackInfo ci) {
-        // Note: Sodium integration is temporarily disabled (API changed)
-        // Adding button to regular Video Settings instead
+        // Inject into the quality/performance section only.
         body.addSingleOptionEntry(ParticleBlocker.particleButton);
     }
 
