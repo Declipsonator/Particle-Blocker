@@ -44,10 +44,12 @@ public class ParticleManagerMixin {
 
     }
 
-    @Inject(method = "registerFactory(Lnet/minecraft/particle/ParticleType;Lnet/minecraft/client/particle/ParticleFactory;)V", at = @At("HEAD"))
-    private void addClass(ParticleType<?> type, ParticleFactory<?> factory, CallbackInfo ci) {
-        particlesAndClasses.put(factory.getClass().getDeclaringClass().getSimpleName(), Registries.PARTICLE_TYPE.getId(type));
-    }
+    // Note: registerFactory method signature changed in Minecraft 1.21.11
+    // Direct particle instance tracking temporarily disabled
+    // @Inject(method = "registerFactory(Lnet/minecraft/particle/ParticleType;Lnet/minecraft/client/particle/ParticleFactory;)V", at = @At("HEAD"))
+    // private void addClass(ParticleType<?> type, ParticleFactory<?> factory, CallbackInfo ci) {
+    //     particlesAndClasses.put(factory.getClass().getDeclaringClass().getSimpleName(), Registries.PARTICLE_TYPE.getId(type));
+    // }
 
 
 

@@ -1,0 +1,14 @@
+.gradle/
+build/
+out/
+run/
+*.log
+
+# Local backup/temporary files
+*.bak
+*.tmp
+
+# IDE files
+.idea/
+*.iml
+.vscode/

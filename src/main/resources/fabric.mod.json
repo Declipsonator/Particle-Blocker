@@ -4,11 +4,14 @@
   "version": "${version}",
   "name": "Particle Blocker",
   "description": "Introduces a user-friendly graphical tool to exclude specific particles from being displayed.",
-  "authors": ["Declipsonator"],
+  "authors": [
+    "Declipsonator"
+  ],
   "contributors": [
     "Declipsonator",
     "Rubyboat1207",
-    "Phoenix-Starlight"],
+    "Phoenix-Starlight"
+  ],
   "contact": {
     "homepage": "https://modrinth.com/mod/particles",
     "sources": "https://github.com/Declipsonator/particle-blocker",
@@ -29,7 +32,7 @@
     "particle-blocker.mixins.json"
   ],
   "depends": {
-    "minecraft": ">=1.21"
+    "minecraft": ">=1.21.11"
   },
   "custom": {
     "sodium-extra:options": {

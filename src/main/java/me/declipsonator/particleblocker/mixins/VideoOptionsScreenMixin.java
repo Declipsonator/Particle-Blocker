@@ -34,8 +34,9 @@ public class VideoOptionsScreenMixin extends GameOptionsScreen {
 
     @Inject(method = "addOptions", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/widget/OptionListWidget;addAll([Lnet/minecraft/client/option/SimpleOption;)V"))
     private void addButton(CallbackInfo ci) {
-        boolean sodiumPresent = FabricLoader.getInstance().isModLoaded("sodium");
-        if(!sodiumPresent) body.addSingleOptionEntry(ParticleBlocker.particleButton);
+        // Note: Sodium integration is temporarily disabled (API changed)
+        // Adding button to regular Video Settings instead
+        body.addSingleOptionEntry(ParticleBlocker.particleButton);
     }
 
 

@@ -8,8 +8,7 @@
     "FireworkParticleMixin",
     "ParticleManagerMixin",
     "SimpleOptionsMixin",
-    "VideoOptionsScreenMixin",
-    "sodium.SodiumGameOptionPagesMixin"
+    "VideoOptionsScreenMixin"
   ],
   "plugin": "me.declipsonator.particleblocker.MixinConfigPlugin",
   "injectors": {
