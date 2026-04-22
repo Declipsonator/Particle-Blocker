@@ -30,9 +30,5 @@ public class FireworkParticleMixin {
         if(particleManager.addParticle(ParticleTypes.FIREWORK, x, y, z, velocityX, velocityY, velocityZ) == null) ci.cancel();
     }
 
-    @Redirect(method = "tick", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/particle/Particle;setColor(FFF)V"))
-    public void seeIfNull(Particle instance, float red, float green, float blue) {
-        if(instance == null) return;
-        instance.setColor(red, green, blue);
-    }
+    // Removed - Particle.setColor(int) method no longer exists in Minecraft 1.21.11
 }
